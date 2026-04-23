@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>云端待办</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
+  <script> tailwind.config = { darkMode: 'class' } </script>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-h-screen">
+<div class="max-w-xl mx-auto p-4">
+  <h1 class="text-2xl font-bold mb-4 text-indigo-600">☁️ 云端待办事项</h1>
+
+  <div id="auth" class="space-y-3">
+    <input id="user" placeholder="账号" class="w-full p-2 rounded border dark:bg-gray-700 dark:border-gray-600">
+    <input id="pwd" type="password" placeholder="密码" class="w-full p-2 rounded border dark:bg-gray-700 dark:border-gray-600">
+    <button onclick="register()" class="w-full p-2 bg-gray-600 text-white rounded">注册</button>
+    <button onclick="login()" class="w-full p-2 bg-indigo-600 text-white rounded">登录</button>
+  </div>
+
+  <div id="app" class="hidden space-y-4">
+    <div class="grid gap-2">
+      <input id="content" placeholder="任务内容" class="p-2 rounded border dark:bg-gray-700">
+      <select id="cate" class="p-2 rounded border dark:bg-gray-700">
+        <option>学习</option><option>工作</option><option>生活</option><option>其他</option>
+      </select>
+      <select id="pri" class="p-2 rounded border dark:bg-gray-700">
+        <option value="高">高优先级</option><option value="中">中优先级</option><option value="低">低优先级</option>
+      </select>
+      <input id="date" type="date" class="p-2 rounded border dark:bg-gray-700">
+      <button onclick="addTask()" class="p-2 bg-green-600 text-white rounded">添加任务</button>
+    </div>
+    <div id="list" class="space-y-2"></div>
+    <button onclick="logout()" class="p-2 bg-red-500 text-white rounded w-full">退出登录</button>
+  </div>
+</div>
+
+<script>
+  let token = localStorage.getItem('token');
+  const API = '';
+
+  if (token) {
+    document.getElementById('auth').classList.add('hidden');
+    document.getElementById('app').classList.remove('hidden');
+    loadTasks();
+  }
+
+  async function register() {
+    let res = await fetch(API+'/register', {
+      method: 'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ username: document.getElementById('user').value, password: document.getElementById('pwd').value })
+    });
+    alert(await res.json().then(d=>d.success?'注册成功':'失败'));
+  }
+
+  async function login() {
+    let res = await fetch(API+'/login', {
+      method: 'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ username: document.getElementById('user').value, password: document.getElementById('pwd').value })
+    });
+    let json = await res.json();
+    if (json.success) {
+      localStorage.setItem('token', json.token);
+      location.reload();
+    } else alert('登录失败');
+  }
+
+  function logout() {
+    localStorage.removeItem('token');
+    location.reload();
+  }
+
+  async function loadTasks() {
+    let res = await fetch(API+'/tasks', { headers: { token } });
+    let list = await res.json();
+    let dom = document.getElementById('list');
+    dom.innerHTML = '';
+    list.forEach(t => {
+      let div = document.createElement('div');
+      div.className = 'p-3 bg-white dark:bg-gray-800 rounded flex justify-between items-center';
+      div.innerHTML = `
+        <span class="${t.completed?'line-through text-gray-500':''}">${t.content} [${t.category}] ${t.date}</span>
+        <input type="checkbox" ${t.completed?'checked':''} onchange="toggle(${t.id},this.checked)">
+      `;
+      dom.appendChild(div);
+    });
+  }
+
+  async function addTask() {
+    await fetch(API+'/tasks', {
+      method: 'POST', headers:{'Content-Type':'application/json', token},
+      body: JSON.stringify({
+        content: document.getElementById('content').value,
+        category: document.getElementById('cate').value,
+        priority: document.getElementById('pri').value,
+        date: document.getElementById('date').value
+      })
+    });
+    loadTasks();
+  }
+
+  async function toggle(id, done) {
+    await fetch(API+'/tasks/'+id, {
+      method: 'PUT', headers:{'Content-Type':'application/json', token},
+      body: JSON.stringify({ completed: done ? 1 : 0 })
+    });
+    loadTasks();
+  }
+</script>
+</body>
+</html>
